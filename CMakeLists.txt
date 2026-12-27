@@ -39,7 +39,7 @@ pkg_check_modules(LZ4 REQUIRED liblz4)
 pkg_check_modules(ZSTD REQUIRED libzstd)
 pkg_check_modules(URING liburing)
 
-add_library(aetherlsm STATIC
+set(AETHER_CORE_SOURCES
     src/cpu_accel.cc
     src/bloom_ribbon.cc
     src/memtable.cc
@@ -56,30 +56,65 @@ add_library(aetherlsm STATIC
     src/compaction.cc
     src/iterator.cc
     src/db.cc
+    src/c_api.cc
 )
 
+add_library(aetherlsm_obj OBJECT ${AETHER_CORE_SOURCES})
+set_target_properties(aetherlsm_obj PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_include_directories(aetherlsm_obj PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${LZ4_INCLUDE_DIRS}
+    ${ZSTD_INCLUDE_DIRS}
+)
+target_compile_options(aetherlsm_obj PRIVATE ${AETHER_WARN_FLAGS})
+if(URING_FOUND)
+    target_compile_definitions(aetherlsm_obj PUBLIC AETHER_HAS_IO_URING=1)
+    target_include_directories(aetherlsm_obj PUBLIC ${URING_INCLUDE_DIRS})
+endif()
+
+add_library(aetherlsm STATIC $<TARGET_OBJECTS:aetherlsm_obj>)
 target_include_directories(aetherlsm PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
     ${LZ4_INCLUDE_DIRS}
     ${ZSTD_INCLUDE_DIRS}
 )
-
-target_compile_options(aetherlsm PRIVATE ${AETHER_WARN_FLAGS})
-
 target_link_libraries(aetherlsm PUBLIC
     Threads::Threads
     OpenSSL::Crypto
     ${LZ4_LIBRARIES}
     ${ZSTD_LIBRARIES}
 )
-
 if(URING_FOUND)
     target_compile_definitions(aetherlsm PUBLIC AETHER_HAS_IO_URING=1)
     target_include_directories(aetherlsm PUBLIC ${URING_INCLUDE_DIRS})
     target_link_libraries(aetherlsm PUBLIC ${URING_LIBRARIES})
 endif()
 
-# Unit & Integration Tests
+# Shared library libaetherlsm.so for Python, Ruby, Go, and Rust FFI clients
+add_library(aetherlsm_shared SHARED $<TARGET_OBJECTS:aetherlsm_obj>)
+set_target_properties(aetherlsm_shared PROPERTIES
+    OUTPUT_NAME aetherlsm
+    VERSION 5.1.0
+    SOVERSION 5
+)
+target_include_directories(aetherlsm_shared PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${LZ4_INCLUDE_DIRS}
+    ${ZSTD_INCLUDE_DIRS}
+)
+target_link_libraries(aetherlsm_shared PUBLIC
+    Threads::Threads
+    OpenSSL::Crypto
+    ${LZ4_LIBRARIES}
+    ${ZSTD_LIBRARIES}
+)
+if(URING_FOUND)
+    target_compile_definitions(aetherlsm_shared PUBLIC AETHER_HAS_IO_URING=1)
+    target_include_directories(aetherlsm_shared PUBLIC ${URING_INCLUDE_DIRS})
+    target_link_libraries(aetherlsm_shared PUBLIC ${URING_LIBRARIES})
+endif()
+
+# Unit, Integration, C FFI & S3 E2E Tests
 add_executable(test_unit tests/test_unit.cc)
 target_link_libraries(test_unit PRIVATE aetherlsm)
 
@@ -88,6 +123,11 @@ target_link_libraries(test_integration PRIVATE aetherlsm)
 
 add_executable(test_s3_e2e tests/test_s3_e2e.cc)
 target_link_libraries(test_s3_e2e PRIVATE aetherlsm)
+
+add_executable(test_c_api tests/test_c_api.c)
+set_target_properties(test_c_api PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON)
+target_compile_options(test_c_api PRIVATE -Wall -Wextra -Wpedantic)
+target_link_libraries(test_c_api PRIVATE aetherlsm_shared)
 
 # Industry Benchmarks (vs RocksDB, LevelDB, LMDB)
 find_library(ROCKSDB_LIB rocksdb)

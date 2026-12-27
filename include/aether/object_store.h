@@ -117,8 +117,8 @@ public:
     Status Start(uint16_t port = 0);
     void Stop();
 
-    uint16_t Port() const noexcept { return port_; }
-    std::string Endpoint() const { return "http://127.0.0.1:" + std::to_string(port_); }
+    uint16_t Port() const noexcept { return port_.load(std::memory_order_acquire); }
+    std::string Endpoint() const { return "http://127.0.0.1:" + std::to_string(Port()); }
     uint64_t RequestCount() const noexcept { return req_count_.load(std::memory_order_relaxed); }
     uint64_t RangeReadCount() const noexcept { return range_read_count_.load(std::memory_order_relaxed); }
     uint64_t BytesServed() const noexcept { return bytes_served_.load(std::memory_order_relaxed); }
@@ -135,8 +135,10 @@ private:
     std::string region_;
     bool verify_sigv4_;
 
+    std::mutex lifecycle_mu_;
+    bool started_ = false;
     std::atomic<int> listen_fd_{-1};
-    uint16_t port_ = 0;
+    std::atomic<uint16_t> port_{0};
     std::atomic<bool> stop_{false};
     std::thread accept_thread_;
 

@@ -1,0 +1,8 @@
+[package]
+name = "aetherlsm"
+version = "5.1.0"
+edition = "2021"
+description = "Safe, zero-dependency Rust client for AetherLSM — hardware-accelerated, S3-tiered LSM storage engine"
+readme = "README.md"
+
+[dependencies]

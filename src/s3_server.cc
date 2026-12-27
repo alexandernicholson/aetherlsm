@@ -140,10 +140,15 @@ std::string LocalS3Server::GetSigningKey(const std::string& date_stamp) {
 }
 
 Status LocalS3Server::Start(uint16_t port) {
+    std::lock_guard<std::mutex> life_lk(lifecycle_mu_);
+    if (started_) return Status::AlreadyExists("LocalS3Server already started");
+
     std::error_code ec;
     fs::create_directories(storage_dir_, ec);
 
     if (fs::exists(storage_dir_, ec)) {
+        std::lock_guard<std::mutex> store_lk(store_mu_);
+        key_to_path_.clear();
         for (const auto& entry : fs::recursive_directory_iterator(storage_dir_, ec)) {
             if (!entry.is_regular_file()) continue;
             std::string rel = fs::relative(entry.path(), storage_dir_, ec).generic_string();
@@ -178,21 +183,25 @@ Status LocalS3Server::Start(uint16_t port) {
         listen_fd_.store(-1, std::memory_order_relaxed);
         return Status::IOError("S3Server getsockname failed");
     }
-    port_ = ntohs(addr.sin_port);
+    port_.store(ntohs(addr.sin_port), std::memory_order_release);
 
     if (::listen(lfd, 64) != 0) {
         ::close(lfd);
         listen_fd_.store(-1, std::memory_order_relaxed);
+        port_.store(0, std::memory_order_release);
         return Status::IOError("S3Server listen failed");
     }
 
     stop_.store(false, std::memory_order_release);
+    started_ = true;
     accept_thread_ = std::thread([this]() { AcceptLoop(); });
     return Status::OK();
 }
 
 void LocalS3Server::Stop() {
-    if (stop_.exchange(true, std::memory_order_acq_rel)) return;
+    std::lock_guard<std::mutex> life_lk(lifecycle_mu_);
+    if (!started_) return;
+    stop_.store(true, std::memory_order_release);
     int lfd = listen_fd_.load(std::memory_order_acquire);
     if (lfd >= 0) {
         ::shutdown(lfd, SHUT_RDWR);
@@ -214,6 +223,8 @@ void LocalS3Server::Stop() {
         if (t.joinable()) t.join();
     }
     client_threads_.clear();
+    port_.store(0, std::memory_order_release);
+    started_ = false;
 }
 
 void LocalS3Server::AcceptLoop() {

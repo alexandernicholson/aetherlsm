@@ -30,3 +30,14 @@ Makefile
 *.wal
 *.log
 MANIFEST.*
+
+# Versioned shared libraries & client language build/cache artifacts
+*.so.*
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+clients/rust/target/
+clients/rust/Cargo.lock
+clients/ruby/*.gem
+

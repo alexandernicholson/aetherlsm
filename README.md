@@ -14,7 +14,8 @@
 | **[Configuration & Tuning Guide](docs/tuning.md)** | Workload presets (OLTP, ingest, time-series rollups, S3 cold tier), WAL durability tradeoffs, filter & cache tuning |
 | **[API Reference](docs/api-reference.md)** | Complete reference for `AetherDB`, `Options`, `S3Config`, `WriteBatch`, `DBIterator`, `Status`, `MergeOperator`, `RollupPolicy`, `ObjectStore`, and `Metrics` |
 | **[Architecture](ARCHITECTURE.md)** | Deep dive into hardware internals, memory layouts, and ArXiv research foundations |
-| **[Runnable Examples](examples/)** | Verified C++23 example programs (`basic_usage.cc`, `rollups_and_merge.cc`, `s3_infinite_storage.cc`) |
+| **[Runnable C++ Examples](examples/)** | Verified C++23 example programs (`basic_usage.cc`, `rollups_and_merge.cc`, `s3_infinite_storage.cc`) |
+| **[Client Libraries (Python, Ruby, Go, Rust)](clients/)** | ABI-stable C11 FFI (`c_api.h`) + zero-dependency Python, Ruby, Go, and Rust clients with tests & sample apps |
 
 ---
 
