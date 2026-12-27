@@ -9,6 +9,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 option(AETHER_ENABLE_ASAN "Enable AddressSanitizer + UBSan" OFF)
 option(AETHER_ENABLE_TSAN "Enable ThreadSanitizer" OFF)
 option(AETHER_ENABLE_LTO  "Enable Link-Time Optimization" ON)
+option(AETHER_BUILD_EXAMPLES "Build runnable usage examples" ON)
 
 set(AETHER_WARN_FLAGS -Wall -Wextra -Wpedantic -Wno-unused-parameter)
 set(AETHER_HW_FLAGS -march=native -mtune=native -mavx2 -msse4.2 -mbmi2 -mpclmul -maes)
@@ -122,4 +123,19 @@ endif()
 if(LMDB_LIB)
     target_compile_definitions(bench_gauntlet PRIVATE AETHER_HAS_LMDB=1)
     target_link_libraries(bench_gauntlet PRIVATE ${LMDB_LIB})
+endif()
+
+# Runnable Usage Examples
+if(AETHER_BUILD_EXAMPLES)
+    add_executable(example_basic_usage examples/basic_usage.cc)
+    target_compile_options(example_basic_usage PRIVATE ${AETHER_WARN_FLAGS})
+    target_link_libraries(example_basic_usage PRIVATE aetherlsm)
+
+    add_executable(example_rollups_and_merge examples/rollups_and_merge.cc)
+    target_compile_options(example_rollups_and_merge PRIVATE ${AETHER_WARN_FLAGS})
+    target_link_libraries(example_rollups_and_merge PRIVATE aetherlsm)
+
+    add_executable(example_s3_infinite_storage examples/s3_infinite_storage.cc)
+    target_compile_options(example_s3_infinite_storage PRIVATE ${AETHER_WARN_FLAGS})
+    target_link_libraries(example_s3_infinite_storage PRIVATE aetherlsm)
 endif()
